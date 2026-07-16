@@ -1,0 +1,57 @@
+name: Redlines Trigger
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+
+jobs:
+
+  check-redlines:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Check PR Body
+        id: check
+
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+        run: |
+
+          echo "$PR_BODY"
+
+          if echo "$PR_BODY" | grep -q "\[x\] Yes"; then
+            echo "trigger=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "trigger=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Assessment Issue
+        if: steps.check.outputs.trigger == 'true'
+
+        uses: actions/github-script@v7
+
+        with:
+          github-token: ${{ secrets.REDLINES_TOKEN }}
+
+          script: |
+
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: 'gandalf',
+              title: 'Redlines Review Required - Fellowship',
+              body: `
+Service: fellowship
+
+PR:
+${context.payload.pull_request.html_url}
+
+Status:
+Under Review
+`
+            });
